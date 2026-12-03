@@ -1,0 +1,392 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AquaWatt | Smart Utility Calculator</title>
+
+    <style>
+        /* General page design */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #101426;
+            color: white;
+            margin: 0;
+            padding: 30px 15px;
+        }
+
+        /* Main calculator container */
+        .container {
+            max-width: 500px;
+            margin: auto;
+            background: #1b2035;
+            padding: 30px;
+            border-radius: 24px;
+            box-shadow: 0 10px 40px #0004;
+        }
+
+        h1 {
+            color: #f5b8cd;
+            text-align: center;
+            font-size: 36px;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #b6b9cc;
+            margin-bottom: 30px;
+        }
+
+        /* Input fields */
+        label {
+            display: block;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            margin-top: 8px;
+            background: #101426;
+            color: white;
+            border: 1px solid #41465b;
+            border-radius: 10px;
+            font-size: 16px;
+        }
+
+        input:focus {
+            outline: 2px solid #f5b8cd;
+        }
+
+        /* Calculate button */
+        button {
+            width: 100%;
+            padding: 15px;
+            margin-top: 25px;
+            background: #f5b8cd;
+            color: #101426;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #f9d5e2;
+        }
+
+        /* Results section */
+        #result {
+            margin-top: 25px;
+            background: #101426;
+            padding: 22px;
+            border-radius: 16px;
+        }
+
+        .total {
+            color: #f5b8cd;
+            font-size: 38px;
+            font-weight: bold;
+            margin: 10px 0 25px;
+        }
+
+        .result-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            margin: 15px 0;
+        }
+
+        /* Budget progress bar */
+        .progress {
+            background: #41465b;
+            height: 10px;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #budgetBar {
+            width: 0;
+            height: 100%;
+            background: #f5b8cd;
+            transition: width 0.4s;
+        }
+
+        /* Savings section */
+        .savings {
+            margin-top: 20px;
+            padding: 15px;
+            background: #202b30;
+            color: #86efac;
+            border-radius: 12px;
+        }
+
+        .rates {
+            font-size: 12px;
+            color: #b6b9cc;
+            line-height: 1.7;
+            margin-top: 20px;
+        }
+
+        #error {
+            color: #fca5a5;
+        }
+
+        footer {
+            text-align: center;
+            color: #b6b9cc;
+            font-size: 12px;
+            margin-top: 25px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>AquaWatt</h1>
+        <p class="subtitle">
+            Smart Utility &amp; Budget Calculator
+        </p>
+
+        <!-- User input form -->
+        <form id="calculator">
+
+            <label for="water">
+                Water consumption (m&sup3;)
+            </label>
+            <input type="number" id="water"
+                   min="0" step="any"
+                   placeholder="e.g. 10" required>
+
+            <label for="electricity">
+                Electricity consumption (kWh)
+            </label>
+            <input type="number" id="electricity"
+                   min="0" step="any"
+                   placeholder="e.g. 150" required>
+
+            <label for="budget">
+                Monthly budget (&euro;)
+            </label>
+            <input type="number" id="budget"
+                   min="0" step="any"
+                   placeholder="e.g. 100" required>
+
+            <button type="submit">
+                Calculate My Bill
+            </button>
+
+        </form>
+
+        <p id="error" role="alert"></p>
+
+        <!-- Results are hidden until calculation -->
+        <div id="result" hidden aria-live="polite">
+
+            <small>ESTIMATED MONTHLY BILL</small>
+            <div class="total" id="totalCost"></div>
+
+            <div class="result-row">
+                <span>Water cost</span>
+                <strong id="waterCost"></strong>
+            </div>
+
+            <div class="result-row">
+                <span>Electricity cost</span>
+                <strong id="electricityCost"></strong>
+            </div>
+
+            <hr>
+
+            <div class="result-row">
+                <span>Budget used</span>
+                <strong id="budgetPercent"></strong>
+            </div>
+
+            <div class="progress">
+                <div id="budgetBar"></div>
+            </div>
+
+            <p id="budgetStatus"></p>
+
+            <div class="savings">
+                <strong>Potential Monthly Savings</strong>
+
+                <p id="savingsAmount"></p>
+
+                <small>
+                    By reducing consumption by 10%.
+                </small>
+            </div>
+
+        </div>
+
+        <!-- Display the assumed utility rates -->
+        <div class="rates">
+            Estimated pricing:<br>
+            Water: &euro;2.50/m&sup3; for the first 10 m&sup3;,
+            then &euro;3.50/m&sup3;.<br>
+            Electricity: &euro;0.30/kWh.
+        </div>
+
+        <footer>
+            AquaWatt | Consume smarter, save more.
+        </footer>
+
+    </div>
+
+    <script>
+
+        // Calculate water cost using tiered pricing.
+        function calculateWater(usage) {
+            if (usage <= 10) {
+                return usage * 2.50;
+            } else {
+                return 25 + (usage - 10) * 3.50;
+            }
+        }
+
+        // Calculate electricity cost.
+        function calculateElectricity(kwh) {
+            return kwh * 0.30;
+        }
+
+        // Calculate savings from 10% less consumption.
+        function calculateSavings(water, electricity, total) {
+            const newWater = calculateWater(water * 0.90);
+
+            const newElectricity =
+                calculateElectricity(electricity * 0.90);
+
+            return total - (newWater + newElectricity);
+        }
+
+        // Format numbers as euro amounts.
+        function money(value) {
+            return "\u20AC" + value.toFixed(2);
+        }
+
+        // Execute when the user submits the form.
+        document.getElementById("calculator")
+            .addEventListener("submit", function(event) {
+
+            // Prevent the page from refreshing.
+            event.preventDefault();
+
+            // Read the three user inputs.
+            const water = Number(
+                document.getElementById("water").value
+            );
+
+            const electricity = Number(
+                document.getElementById("electricity").value
+            );
+
+            const budget = Number(
+                document.getElementById("budget").value
+            );
+
+            const error = document.getElementById("error");
+            const result = document.getElementById("result");
+
+            error.textContent = "";
+            result.hidden = true;
+
+            // Reject invalid or negative numbers.
+            if (![water, electricity, budget].every(
+                value => Number.isFinite(value) && value >= 0
+            )) {
+                error.textContent =
+                    "Please enter valid non-negative numbers.";
+                return;
+            }
+
+            // Perform the calculations.
+            const waterCost = calculateWater(water);
+
+            const electricityCost =
+                calculateElectricity(electricity);
+
+            const total = waterCost + electricityCost;
+
+            const savings = calculateSavings(
+                water, electricity, total
+            );
+
+            // Prevent calculation overflow.
+            if (!Number.isFinite(total) ||
+                !Number.isFinite(savings)) {
+                error.textContent = "Calculation overflow.";
+                return;
+            }
+
+            // Display the calculated costs.
+            document.getElementById("waterCost")
+                .textContent = money(waterCost);
+
+            document.getElementById("electricityCost")
+                .textContent = money(electricityCost);
+
+            document.getElementById("totalCost")
+                .textContent = money(total);
+
+            document.getElementById("savingsAmount")
+                .textContent = money(savings);
+
+            // Calculate the percentage of budget used.
+            let percentage;
+
+            if (budget > 0) {
+                percentage = (total / budget) * 100;
+            } else {
+                percentage = total > 0 ? 100 : 0;
+            }
+
+            document.getElementById("budgetPercent")
+                .textContent = budget === 0 && total > 0
+                    ? "Over budget"
+                    : percentage.toFixed(1) + "%";
+
+            // Update the budget progress bar.
+            const bar = document.getElementById("budgetBar");
+
+            bar.style.width =
+                Math.min(percentage, 100) + "%";
+
+            const status =
+                document.getElementById("budgetStatus");
+
+            // Check whether the user is over budget.
+            if (total > budget) {
+                status.textContent =
+                    "Over budget by: " + money(total - budget);
+
+                status.style.color = "#fca5a5";
+                bar.style.background = "#f87171";
+
+            } else {
+                status.textContent =
+                    "Remaining budget: " + money(budget - total);
+
+                status.style.color = "#86efac";
+                bar.style.background = "#f5b8cd";
+            }
+
+            // Reveal the results.
+            result.hidden = false;
+        });
+
+    </script>
+
+</body>
+</html>

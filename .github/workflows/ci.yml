@@ -21,3 +21,4 @@ jobs:
 
       - name: Run automated tests
         run: bash test.sh
+

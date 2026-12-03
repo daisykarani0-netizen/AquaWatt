@@ -1,0 +1,26 @@
+
+apiVersion: batch/v1
+kind: CronJob
+
+metadata:
+  name: aquawatt-cronjob
+
+spec:
+  schedule: "*/1 * * * *"
+  suspend : true
+
+
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: aquawatt
+              image: aquawatt:latest
+              imagePullPolicy: Never
+              args: ["10", "150", "100"]
+
+          restartPolicy: Never
