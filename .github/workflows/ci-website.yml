@@ -1,0 +1,28 @@
+
+name: AquaWatt Website CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  website-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check website file
+        run: test -f index.html
+
+      - name: Verify website title
+        run: grep -q "AquaWatt" index.html
+
+      - name: Website checks passed
+        run: echo "AquaWatt website is ready!"
