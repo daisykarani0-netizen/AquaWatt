@@ -276,117 +276,106 @@
             return "\u20AC" + value.toFixed(2);
         }
 
-        // Execute when the user submits the form.
-        document.getElementById("calculator")
-            .addEventListener("submit", function(event) {
+       
+// Execute when the user submits the form.
+document.getElementById("calculator")
+    .addEventListener("submit", async function(event) {
 
-            // Prevent the page from refreshing.
-            event.preventDefault();
+    // Prevent the page from refreshing.
+    event.preventDefault();
 
-            // Read the three user inputs.
-            const water = Number(
-                document.getElementById("water").value
-            );
+    // Read the three user inputs.
+    const water = Number(document.getElementById("water").value);
+    const electricity = Number(document.getElementById("electricity").value);
+    const budget = Number(document.getElementById("budget").value);
 
-            const electricity = Number(
-                document.getElementById("electricity").value
-            );
+    const error = document.getElementById("error");
+    const result = document.getElementById("result");
+    const button = document.querySelector("button[type='submit']");
 
-            const budget = Number(
-                document.getElementById("budget").value
-            );
+    error.textContent = "";
+    result.hidden = true;
 
-            const error = document.getElementById("error");
-            const result = document.getElementById("result");
+    // Validate inputs.
+    if (![water, electricity, budget].every(
+        value => Number.isFinite(value) && value >= 0
+    )) {
+        error.textContent = "Please enter valid non-negative numbers.";
+        return;
+    }
 
-            error.textContent = "";
-            result.hidden = true;
+    try {
+        button.disabled = true;
+        button.textContent = "Calculating...";
 
-            // Reject invalid or negative numbers.
-            if (![water, electricity, budget].every(
-                value => Number.isFinite(value) && value >= 0
-            )) {
-                error.textContent =
-                    "Please enter valid non-negative numbers.";
-                return;
-            }
-
-            // Perform the calculations.
-            const waterCost = calculateWater(water);
-
-            const electricityCost =
-                calculateElectricity(electricity);
-
-            const total = waterCost + electricityCost;
-
-            const savings = calculateSavings(
-                water, electricity, total
-            );
-
-            // Prevent calculation overflow.
-            if (!Number.isFinite(total) ||
-                !Number.isFinite(savings)) {
-                error.textContent = "Calculation overflow.";
-                return;
-            }
-
-            // Display the calculated costs.
-            document.getElementById("waterCost")
-                .textContent = money(waterCost);
-
-            document.getElementById("electricityCost")
-                .textContent = money(electricityCost);
-
-            document.getElementById("totalCost")
-                .textContent = money(total);
-
-            document.getElementById("savingsAmount")
-                .textContent = money(savings);
-
-            // Calculate the percentage of budget used.
-            let percentage;
-
-            if (budget > 0) {
-                percentage = (total / budget) * 100;
-            } else {
-                percentage = total > 0 ? 100 : 0;
-            }
-
-            document.getElementById("budgetPercent")
-                .textContent = budget === 0 && total > 0
-                    ? "Over budget"
-                    : percentage.toFixed(1) + "%";
-
-            // Update the budget progress bar.
-            const bar = document.getElementById("budgetBar");
-
-            bar.style.width =
-                Math.min(percentage, 100) + "%";
-
-            const status =
-                document.getElementById("budgetStatus");
-
-            // Check whether the user is over budget.
-            if (total > budget) {
-                status.textContent =
-                    "Over budget by: " + money(total - budget);
-
-                status.style.color = "#fca5a5";
-                bar.style.background = "#f87171";
-
-            } else {
-                status.textContent =
-                    "Remaining budget: " + money(budget - total);
-
-                status.style.color = "#86efac";
-                bar.style.background = "#f5b8cd";
-            }
-
-            // Reveal the results.
-            result.hidden = false;
+        // Send the input to the Python backend.
+        const response = await fetch("/calculate", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                water: water,
+                electricity: electricity,
+                budget: budget
+            })
         });
 
-    </script>
+        const data = await response.json();
 
-</body>
-</html>
+        // Handle backend errors.
+        if (!response.ok) {
+            throw new Error(data.error || "Calculation failed.");
+        }
+
+        // Display results returned by the C calculator.
+        document.getElementById("waterCost")
+            .textContent = money(data.water_cost);
+
+        document.getElementById("electricityCost")
+            .textContent = money(data.electricity_cost);
+
+        document.getElementById("totalCost")
+            .textContent = money(data.total);
+
+        document.getElementById("savingsAmount")
+            .textContent = money(data.savings);
+
+        // Calculate budget percentage.
+        const percentage = budget > 0
+            ? (data.total / budget) * 100
+            : (data.total > 0 ? 100 : 0);
+
+        document.getElementById("budgetPercent")
+            .textContent = budget === 0 && data.total > 0
+                ? "Over budget"
+                : percentage.toFixed(1) + "%";
+
+        // Update progress bar.
+        const bar = document.getElementById("budgetBar");
+        bar.style.width = Math.min(percentage, 100) + "%";
+
+        const status = document.getElementById("budgetStatus");
+
+        // Display budget status from the backend.
+        status.textContent =
+            data.budget_status + " " + money(data.budget_difference);
+
+        if (data.budget_status === "Over budget by") {
+            status.style.color = "#fca5a5";
+            bar.style.background = "#f87171";
+        } else {
+            status.style.color = "#86efac";
+            bar.style.background = "#f5b8cd";
+        }
+
+        // Show the results.
+        result.hidden = false;
+
+    } catch (err) {
+        error.textContent = "Error: " + err.message;
+    } finally {
+        button.disabled = false;
+        button.textContent = "Calculate My Bill";
+    }
+});
