@@ -21,6 +21,9 @@ jobs:
       - name: Check website file
         run: test -f index.html
 
+      - name: Check website is not empty
+        run: test -s index.html
+        
       - name: Verify website title
         run: grep -q "AquaWatt" index.html
 
